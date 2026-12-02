@@ -3,7 +3,7 @@
   "executionPlatformVersion": "8.10.0",
   "exporter": {
     "name": "Camunda Web Modeler",
-    "version": "ffa1f04"
+    "version": "56f6a88"
   },
   "schemaVersion": 19,
   "id": "Form_Func1",
@@ -63,6 +63,19 @@
       "key": "product_image"
     },
     {
+      "label": "Item ID",
+      "type": "textfield",
+      "layout": {
+        "row": "Row_1blu20h",
+        "columns": null
+      },
+      "id": "Field_0h4iwk9",
+      "key": "itemId",
+      "validate": {
+        "required": true
+      }
+    },
+    {
       "label": "Product Name",
       "type": "textfield",
       "layout": {
@@ -70,7 +83,7 @@
         "columns": null
       },
       "id": "Field_0yqztdc",
-      "key": "Product_name",
+      "key": "product_name",
       "validate": {
         "required": true
       }
@@ -98,7 +111,7 @@
         "columns": null
       },
       "id": "Field_082o3t0",
-      "key": "Weight",
+      "key": "weight",
       "increment": "0.01",
       "validate": {
         "required": true,
@@ -127,7 +140,7 @@
         "columns": null
       },
       "id": "Field_0dbcp2i",
-      "key": "Product_category",
+      "key": "product_category",
       "validate": {
         "required": true
       }
@@ -282,16 +295,13 @@
       ],
       "type": "checklist",
       "layout": {
-        "row": "Row_1jjy4r2",
+        "row": "Row_0ixbqbv",
         "columns": null
       },
       "id": "Field_0nts4sb",
       "key": "allergies",
       "validate": {
         "required": true
-      },
-      "conditional": {
-        "hide": "=(not(list contains(allergies, \"N/A\")) or count(allergies) = 1) and (not(list contains(allergies, \"Other\")) or (otherallergen != null and otherallergen != \"\"))"
       }
     },
     {
@@ -304,11 +314,9 @@
       "id": "Field_0dxnkak",
       "key": "otherallergen",
       "conditional": {
-        "hide": "==not(list contains(allergies, \"Other\"))"
+        "hide": "=(not(list contains(allergies, \"N/A\")) or count(allergies) = 1) and (not(list contains(allergies, \"Other\")) or (otherallergen != null and otherallergen != \"\"))"
       },
-      "validate": {
-        "pattern": "\"conditional\": {  \"hide\": \"=not(list contains(allergies, \\\"Other\\\"))\"}"
-      },
+      "validate": { },
       "properties": { }
     },
     {
@@ -358,7 +366,7 @@
         "columns": null
       },
       "id": "Field_08xxvvz",
-      "key": "fileupload",
+      "key": "certificateDocument",
       "validate": {
         "required": false
       },
