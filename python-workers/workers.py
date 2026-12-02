@@ -1,94 +1,75 @@
-# Import date and datetime to work with dates submitted through the Camunda form
 from datetime import date, datetime
-
-# Import uuid to generate a unique ID for each product listing
 import uuid
-
-# Any allows variables to contain different data types, such as strings, numbers or lists
 from typing import Any
 
-# Import the Camunda SDK classes needed to connect to the cluster and register workers
+# Camunda SDK imports for connecting to the cluster and creating workers
 from camunda_orchestration_sdk import (
-    CamundaAsyncClient,  # Handles the asynchronous connection to Camunda
-    ConnectedJobContext,  # Provides access to the job and its process variables
-    MessagePublicationRequest,  # Used to create a message that can be sent to another process
-    MessagePublicationRequestVariables,  # Stores the variables included in the message
-    WorkerConfig,  # Contains the settings for each job worker
+    CamundaAsyncClient,
+    ConnectedJobContext,
+    MessagePublicationRequest,
+    MessagePublicationRequestVariables,
+    WorkerConfig,
 )
 
 
-# Function to check whether a form field has actually been filled in
+# Checks whether a field has been filled in
 def has_value(value: Any) -> bool:
 
-    """Check whether a form field contains a value."""
-
-    # If the value is None, the field has not been given a value
     if value is None:
         return False
 
-    # If the value is a string, remove any spaces before checking if it is empty
+    # Remove whitespace before checking strings
     if isinstance(value, str):
         return value.strip() != ""
 
-    # If the value is a list or dictionary, check that it contains something
     if isinstance(value, (list, dict)):
         return len(value) > 0
 
-    # If none of the checks above apply, treat the value as filled in
     return True
 
 
-# Function to convert a date received from Camunda into a Python date
+# Converts dates received from Camunda into Python dates
 def parse_date(value: Any) -> date | None:
 
-    """Convert a Camunda date value into a Python date."""
-
-    # Check if the value is already a datetime object
     if isinstance(value, datetime):
         return value.date()
 
-    # If the value is already a date, there is no need to convert it
     if isinstance(value, date):
         return value
 
-    # Camunda may send dates as strings, so check if the value is a string
+    # Camunda can return dates as strings
     if isinstance(value, str):
         try:
-            # Convert the string into a datetime object
-            # Replace Z with +00:00 so Python can handle the UTC timezone format
             return datetime.fromisoformat(
                 value.replace("Z", "+00:00")
             ).date()
 
-        # If the first conversion does not work, try another date format
         except ValueError:
             try:
-                # Use the first 10 characters to extract a date such as YYYY-MM-DD
+                # Try YYYY-MM-DD format if the first conversion fails
                 return date.fromisoformat(value[:10])
 
-            # Return None if the string is not a valid date
             except ValueError:
                 return None
 
-    # Return None if the value is not a supported date format
     return None
 
 
-# Asynchronous worker that checks the product information submitted by the producer
+# Worker 1 - Validate mandatory fields and numeric constraints
 async def validate_product_information(
     job: ConnectedJobContext
 ) -> dict[str, Any]:
 
-    # Get the product details submitted through the Camunda form as a dictionary
+    # Retrieve the product details from Camunda
     variables = job.variables.to_dict()
 
-    # Display the variables received by the Marketplace System validation worker
+    # Used to check which variables are being received during testing
     print("MARKETPLACE VARIABLES:", variables)
 
-    # Create an empty list to store any validation errors
+    # Store any errors found during validation
     errors = []
 
-    # List all the fields that must be completed before a product can be submitted
+    # Fields that must be completed by the producer
     required_fields = [
         "product_name",
         "price",
@@ -102,226 +83,227 @@ async def validate_product_information(
         "farm_origin",
     ]
 
-    # Go through each required field and check whether it has been completed
+    # Check for missing mandatory fields
     for field in required_fields:
-
-        # Use has_value to check whether the field is empty or missing
         if not has_value(variables.get(field)):
-
-            # Add an error message if a mandatory field has not been completed
             errors.append(f"Missing mandatory field: {field}")
 
-    # Check that the product price is a valid positive number
+    # Check that the price is greater than zero
     try:
-
-        # Convert the submitted price into a float so it can be checked numerically
         price = float(variables.get("price"))
 
-        # A product cannot have a price of zero or less
         if price <= 0:
             errors.append("Price must be greater than zero.")
 
-    # Handle cases where the price cannot be converted into a number
     except (TypeError, ValueError):
-
-        # Only add this error if the producer actually entered something
         if has_value(variables.get("price")):
             errors.append("Price must be a valid number.")
 
-    # Check that the product weight is valid
+    # Check that the weight is greater than zero
     try:
-
-        # Convert the submitted weight into a float
         weight = float(variables.get("weight"))
 
-        # Make sure the weight is greater than zero
         if weight <= 0:
             errors.append("Weight must be greater than zero.")
 
-    # Handle cases where the weight is not a valid number
     except (TypeError, ValueError):
-
-        # Only add this error if the weight field contains a value
         if has_value(variables.get("weight")):
             errors.append("Weight must be a valid number.")
 
-    # Check that the starting stock quantity is a whole number of at least 1
+    # Quantity must be a whole number and at least 1
     try:
-
-        # Convert the quantity into a float so decimal values can also be checked
         quantity = float(variables.get("quantity"))
 
-        # Reject quantities below 1 or values containing a decimal part
         if quantity < 1 or not quantity.is_integer():
             errors.append("Quantity must be a whole number of at least 1.")
 
-    # Handle cases where the quantity cannot be converted into a number
     except (TypeError, ValueError):
-
-        # Handle cases where the quantity is not a valid number
         if has_value(variables.get("quantity")):
             errors.append("Quantity must be a valid number.")
 
-    # Define the product categories that are allowed on the submission form
+    # Check that the selected category matches the options on the form
     valid_categories = ["vegetable", "fruit", "Grocery"]
 
-    # Get the category selected by the producer
     category = variables.get("product_category")
 
-    # Check that the selected category matches one of the allowed options
     if has_value(category) and category not in valid_categories:
         errors.append("Invalid product category.")
 
-    # Convert the availability dates into Python date objects
+    # Convert the availability dates so they can be compared
     start_date = parse_date(variables.get("start_date"))
     end_date = parse_date(variables.get("end_date"))
 
-    # Check whether the start date was provided in a valid format
+    # Check whether both dates are valid
     if has_value(variables.get("start_date")) and start_date is None:
         errors.append("Invalid availability start date.")
 
-    # Check whether the end date was provided in a valid format
     if has_value(variables.get("end_date")) and end_date is None:
         errors.append("Invalid availability end date.")
 
-    # Make sure the end date is not earlier than the start date
+    # The end date cannot be before the start date
     if start_date and end_date and end_date < start_date:
         errors.append("Availability end date cannot be before start date.")
 
-    # Get the allergens selected by the producer
-    # An empty list is used if no allergen information is available
-    allergies = variables.get("allergies", [])
+    # Retrieve the allergens selected on the form
+    allergies = variables.get("allergies") or []
 
-    # If only one allergen is received as a string, convert it into a list
-    # This allows the next check to work with both strings and lists
+    # Convert a single allergen into a list if needed
     if isinstance(allergies, str):
         allergies = [allergies]
 
-    # If Other was selected, the producer must provide more information
+    # Additional information is required if Other is selected
     if "Other" in allergies and not has_value(
         variables.get("otherallergen")
     ):
-
-        # Add an error if the additional allergen information is missing
         errors.append("Please specify the other allergen.")
 
-    # Only check certification details if the producer claims the product is organic
-    if variables.get("organic_check") is True:
+    # Check whether the producer has claimed organic certification
+    certification_claimed = variables.get("organic_check") is True
 
-        # Make sure an organic certificate number has been provided
+    # Certificate details are only required for organic products
+    if certification_claimed:
         if not has_value(variables.get("certificate_number")):
             errors.append("Organic certificate number is required.")
 
-    # Validation passes only when the errors list is empty
+    # Validation passes if no errors have been found
     validation_passed = len(errors) == 0
 
-    # Write the validation result to the Camunda job logs
     job.log.info(
         f"Product validation completed. Passed: {validation_passed}"
     )
 
-    # If any errors were found, write them to the warning logs as well
+    # Display validation errors in the terminal for testing
     if errors:
         job.log.warning(f"Validation errors: {errors}")
 
-    # Return the validation result and any errors to Camunda
-    # These variables can be used by the gateway to decide which route to follow
+    # Return the results for the gateways in the BPMN model
     return {
         "validationPassed": validation_passed,
         "validationErrors": errors,
+        "certificationClaimed": certification_claimed,
     }
 
 
-# Asynchronous worker that sends the product details to the Marketplace System
-# It is used by the producer-side Send Task in the BPMN diagram
+# Supporting worker for sending product details from the producer to the marketplace
 async def submit_product_listing(
     job: ConnectedJobContext
 ) -> dict[str, Any]:
 
-    # Get the product details from the producer process
     variables = job.variables.to_dict()
 
-    # Display the variables received by the producer-side Send Task worker
+    # Check that the producer's form data has been received
     print("PRODUCER VARIABLES:", variables)
 
-    # Generate a unique ID if the product does not already have one
+    # Generate a unique item ID if one does not already exist
     item_id = variables.get("itemId") or str(uuid.uuid4())
 
-    # Add the generated ID to the product variables
     variables["itemId"] = item_id
 
-    # Convert the product details into the format expected by the Camunda message API
+    # Convert the product details into the format required by Camunda
     message_variables = MessagePublicationRequestVariables.from_dict(
         variables
     )
 
-    # Publish a message to start the Marketplace System process
+    # Send the product details to the Marketplace System
     await job.client.publish_message(
-
-        # Create the message publication request
         data=MessagePublicationRequest(
-
-            # Use the message name configured on the BPMN message start event
             name="Message_3sau35u",
-
-            # Send the same item ID as the message correlation key
             correlation_key=item_id,
-
-            # Include the product details and item ID in the message
             variables=message_variables,
 
-            # Keep the message available for 60 seconds if it cannot be correlated immediately
+            # Keep the message available for 60 seconds
             time_to_live=60000,
         )
     )
 
-    # Record in the logs that the product listing request was sent
     job.log.info(
         f"Product listing request sent to Marketplace System. Item ID: {item_id}"
     )
 
-    # Return the generated ID to the producer process as well
-    return {"itemId": item_id}
+    # Store the item ID in the producer process
+    return {
+        "itemId": item_id,
+    }
 
 
-# Function that registers all the job workers with the Camunda client
-# This is called from main.py when the Python application starts
+# Worker 2 - Submit product acceptance
+async def submit_product_acceptance(
+    job: ConnectedJobContext
+) -> dict[str, Any]:
+
+    # Retrieve the product information from the current process
+    variables = job.variables.to_dict()
+
+    print("ACCEPTANCE VARIABLES:", variables)
+
+    # Generate an acceptance ID if one has not already been assigned
+    acceptance_id = variables.get("productAcceptance") or str(uuid.uuid4())
+
+    variables["productAcceptance"] = acceptance_id
+
+    # Prepare the product information to be sent in the message
+    message_variables = MessagePublicationRequestVariables.from_dict(
+        variables
+    )
+
+    # Send the acceptance message to the receiving event in the BPMN model
+    await job.client.publish_message(
+        data=MessagePublicationRequest(
+            name="Message_27jc5td",
+            correlation_key=acceptance_id,
+            variables=message_variables,
+            time_to_live=60000,
+        )
+    )
+
+    job.log.info(
+        f"Product acceptance message sent successfully. Acceptance ID: {acceptance_id}"
+    )
+
+    # Return the acceptance ID for message correlation
+    return {
+        "productAcceptance": acceptance_id,
+    }
+
+
+# Registers the workers when main.py is run
 def register_workers(client: CamundaAsyncClient) -> None:
 
-    # Create the configuration for the product validation worker
+    # Register the product validation worker
     validation_config = WorkerConfig(
-
-        # This must match the job type configured on the BPMN service task
         job_type="validate-product-information",
-
-        # Give the worker 30 seconds to complete a job before it times out
         job_timeout_milliseconds=30000,
     )
 
-    # Register the validation function with Camunda using its configuration
     client.create_job_worker(
         config=validation_config,
         callback=validate_product_information,
     )
 
-    # Print a message to confirm that the validation worker has been registered
     print("Registered worker: validate-product-information")
 
-    # Create the configuration for the product submission worker
+    # Register the product listing submission worker
     submission_config = WorkerConfig(
-
-        # This must match the job type on the producer-side Send Task
         job_type="submit-product-listing",
-
-        # Give the worker 30 seconds to complete a job before it times out
         job_timeout_milliseconds=30000,
     )
 
-    # Register the submission function with Camunda using its configuration
     client.create_job_worker(
         config=submission_config,
         callback=submit_product_listing,
     )
 
-    # Print a message to confirm that the worker has been registered
     print("Registered worker: submit-product-listing")
+
+    # Register the product acceptance worker
+    acceptance_config = WorkerConfig(
+        job_type="submit-product-acceptance",
+        job_timeout_milliseconds=30000,
+    )
+
+    client.create_job_worker(
+        config=acceptance_config,
+        callback=submit_product_acceptance,
+    )
+
+    print("Registered worker: submit-product-acceptance")
