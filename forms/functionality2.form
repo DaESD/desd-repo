@@ -3,7 +3,7 @@
   "executionPlatformVersion": "8.10.0",
   "exporter": {
     "name": "Camunda Web Modeler",
-    "version": "64767e4"
+    "version": "ea0e7cd"
   },
   "schemaVersion": 19,
   "id": "Form_Func2",
@@ -30,33 +30,36 @@
       "values": [
         {
           "label": "Yes",
-          "value": "Yes"
+          "value": "yes"
         },
         {
           "label": "No",
-          "value": "No"
+          "value": "no"
         }
       ],
-      "type": "checklist",
+      "type": "radio",
       "layout": {
-        "row": "Row_04wjndb",
+        "row": "Row_1mpdsjn",
         "columns": null
       },
-      "id": "Field_0x6w2r1",
-      "key": "edit_listing"
+      "id": "Field_0uss2sb",
+      "key": "edit_product_listing"
     },
     {
       "label": "Update Product Quantity",
       "type": "number",
       "layout": {
-        "row": "Row_04wjndb",
+        "row": "Row_1mpdsjn",
         "columns": null
       },
       "id": "Field_0rpa2m5",
-      "key": "number_9lkurn",
+      "key": "remainingStock",
       "increment": "1",
       "conditional": {
-        "hide": "=not(list contains(edit_listing, \"Yes\"))"
+        "hide": "=edit_product_listing != \"yes\""
+      },
+      "validate": {
+        "min": "0"
       }
     },
     {
@@ -68,9 +71,9 @@
         "columns": null
       },
       "id": "Field_1x967ai",
-      "key": "datetime_sctpwg",
+      "key": "start_date",
       "conditional": {
-        "hide": "=not(list contains(edit_listing, \"Yes\"))"
+        "hide": "=edit_product_listing != \"yes\""
       }
     },
     {
@@ -82,10 +85,11 @@
         "columns": null
       },
       "id": "Field_06jhx2p",
-      "key": "datetime_y0wvgwh",
+      "key": "seasonEndDate",
       "conditional": {
-        "hide": "=not(list contains(edit_listing, \"Yes\"))"
-      }
+        "hide": "=edit_product_listing != \"yes\""
+      },
+      "disallowPassedDates": true
     },
     {
       "type": "separator",
@@ -103,11 +107,6 @@
         "row": "Row_0vnmcdj",
         "columns": null
       },
-      "id": "Field_0tkxtms"
-    }
-  ],
-  "type": "default"
-}
       "id": "Field_0tkxtms"
     }
   ],
