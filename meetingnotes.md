@@ -68,5 +68,23 @@ Solution:
 - Created doc to coordinate additional processes to be added to all relevant parts and further match to use case.
 
 ### sprint 2 review feedback
+## Sprint 3
+### From 23/11/2026 to 07/12/2026
+Unique sprint, sprint review will be conducted on 25/01/2027
+Drashti was selected as project manager this sprint, with the role of task delegation and communication.
+- Service tasks - Khanh
+- User forms - Drashti
+- Individual component testing - Azra
+- Integration testing - Rowda
+- LESP consideration - Imaan
+
+
+Major feedback:
+Although Khanh is in charge of creating python workers, all group mates understand the code produced to a tea (ins-and-outs of system).
+To get done by the 25/01/2027:
+- Database design and creation
+- Edge cases and testings
+- User validations
+
 
 
